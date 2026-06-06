@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Криптография — Самопроверка</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d2e;
+      --surface2: #232640;
+      --border: #2e3255;
+      --accent: #6c63ff;
+      --accent2: #a78bfa;
+      --correct: #22c55e;
+      --wrong: #ef4444;
+      --text: #e2e8f0;
+      --muted: #8892b0;
+      --card-front: #1e2235;
+      --card-back: #1b2a1e;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    header h1 { font-size: 1.1rem; color: var(--accent2); font-weight: 600; }
+
+    .seg-group {
+      display: flex;
+      background: var(--bg);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .seg-btn {
+      padding: .35rem .9rem;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .85rem;
+      font-weight: 500;
+      transition: all .15s;
+    }
+    .seg-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .seg-btn:not(.active):hover { background: var(--surface2); color: var(--text); }
+
+    /* ── Layout ── */
+    main { max-width: 780px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+    /* ── Test mode ── */
+    .question-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .question-card.correct-q { border-color: var(--correct); }
+    .question-card.wrong-q   { border-color: var(--wrong); }
+
+    .q-header {
+      display: flex;
+      gap: .75rem;
+      margin-bottom: .75rem;
+      align-items: baseline;
+    }
+    .q-num {
+      font-size: .75rem;
+      font-weight: 600;
+      color: var(--accent2);
+      background: rgba(108,99,255,.15);
+      padding: .15rem .5rem;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+    .q-text { font-size: .95rem; }
+
+    .options { display: flex; flex-direction: column; gap: .5rem; margin-top: .75rem; }
+    .option-label {
+      display: flex;
+      align-items: flex-start;
+      gap: .6rem;
+      padding: .5rem .75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all .15s;
+      font-size: .9rem;
+    }
+    .option-label:hover { background: var(--surface2); border-color: var(--accent); }
+    .option-label input { accent-color: var(--accent); margin-top: .2rem; flex-shrink: 0; }
+
+    /* result states */
+    .option-label.opt-correct { border-color: var(--correct); background: rgba(34,197,94,.1); }
+    .option-label.opt-wrong   { border-color: var(--wrong);   background: rgba(239,68,68,.1); }
+    .option-label.opt-missed  { border-color: var(--correct); background: rgba(34,197,94,.08); outline: 2px dashed var(--correct); }
+
+    .text-input {
+      width: 100%;
+      padding: .5rem .75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: .9rem;
+      margin-top: .75rem;
+      outline: none;
+      transition: border-color .15s;
+    }
+    .text-input:focus { border-color: var(--accent); }
+    .text-input.inp-correct { border-color: var(--correct); }
+    .text-input.inp-wrong   { border-color: var(--wrong); }
+
+    .answer-reveal { font-size: .8rem; color: var(--correct); margin-top: .4rem; }
+
+    .test-actions { display: flex; gap: .75rem; margin: 1.5rem 0; flex-wrap: wrap; align-items: center; }
+    .btn {
+      padding: .55rem 1.3rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: .9rem;
+      font-weight: 600;
+      transition: all .15s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #5a52e0; }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); }
+
+    .score-badge {
+      font-size: .95rem;
+      font-weight: 600;
+      padding: .45rem 1rem;
+      border-radius: 8px;
+      background: var(--surface2);
+    }
+    .score-badge.good  { color: var(--correct); }
+    .score-badge.mid   { color: #f59e0b; }
+    .score-badge.bad   { color: var(--wrong); }
+
+    /* ── Flashcard mode ── */
+    #flashcard-view { display: none; }
+
+    .fc-counter { text-align: center; color: var(--muted); font-size: .85rem; margin-bottom: .75rem; }
+
+    .fc-scene {
+      perspective: 1200px;
+      width: 100%;
+      max-width: 600px;
+      height: 280px;
+      margin: 0 auto 1.5rem;
+      cursor: pointer;
+    }
+    .fc-inner {
+      position: relative;
+      width: 100%; height: 100%;
+      transform-style: preserve-3d;
+      transition: transform .5s cubic-bezier(.4,0,.2,1);
+    }
+    .fc-inner.flipped { transform: rotateY(180deg); }
+
+    .fc-face {
+      position: absolute; inset: 0;
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.75rem;
+      text-align: center;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .fc-front {
+      background: var(--card-front);
+      border: 1px solid var(--border);
+    }
+    .fc-back {
+      background: var(--card-back);
+      border: 1px solid #2a4a2e;
+      transform: rotateY(180deg);
+    }
+    .fc-label {
+      font-size: .7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      margin-bottom: .75rem;
+    }
+    .fc-front .fc-label { color: var(--accent2); }
+    .fc-back  .fc-label { color: var(--correct); }
+    .fc-content { font-size: .95rem; line-height: 1.55; }
+    .fc-back .fc-content { font-weight: 600; color: #86efac; }
+    .fc-hint { font-size: .75rem; color: var(--muted); margin-top: 1rem; }
+
+    .fc-nav {
+      display: flex;
+      gap: .75rem;
+      justify-content: center;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .fc-nav .btn-icon {
+      width: 42px; height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .15s;
+    }
+    .fc-nav .btn-icon:hover { border-color: var(--accent); background: var(--surface2); }
+    .fc-nav .btn-icon:disabled { opacity: .3; cursor: default; }
+
+    .progress-bar {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      margin-bottom: 1rem;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width .3s;
+    }
+
+    /* multi-answer note */
+    .multi-note { font-size: .75rem; color: var(--accent2); margin-top: .35rem; }
+
+    /* formula placeholder */
+    .formula { font-style: italic; color: var(--accent2); font-weight: 500; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🔐 Криптография</h1>
+  <div class="seg-group" id="test-sel">
+    <button class="seg-btn active" onclick="selectTest(0)">Тест 1</button>
+    <button class="seg-btn"       onclick="selectTest(1)">Тест 2</button>
+  </div>
+  <div class="seg-group" id="mode-sel">
+    <button class="seg-btn active" onclick="setMode('test')">📝 Тест</button>
+    <button class="seg-btn"       onclick="setMode('cards')">🃏 Карточки</button>
+  </div>
+</header>
+
+<main>
+  <!-- TEST VIEW -->
+  <div id="test-view">
+    <div class="test-actions" id="top-actions">
+      <button class="btn btn-primary" onclick="checkAnswers()">Проверить</button>
+      <button class="btn btn-secondary" onclick="resetTest()">Сброс</button>
+    </div>
+    <div id="questions-container"></div>
+    <div class="test-actions" id="bottom-actions">
+      <button class="btn btn-primary" onclick="checkAnswers()">Проверить</button>
+      <button class="btn btn-secondary" onclick="resetTest()">Сброс</button>
+    </div>
+  </div>
+
+  <!-- FLASHCARD VIEW -->
+  <div id="flashcard-view">
+    <div class="progress-bar"><div class="progress-fill" id="fc-progress"></div></div>
+    <div class="fc-counter" id="fc-counter"></div>
+
+    <div class="fc-scene" onclick="flipCard()">
+      <div class="fc-inner" id="fc-inner">
+        <div class="fc-face fc-front">
+          <div class="fc-label">Вопрос</div>
+          <div class="fc-content" id="fc-q-text"></div>
+          <div class="fc-hint">нажмите для ответа</div>
+        </div>
+        <div class="fc-face fc-back">
+          <div class="fc-label">Ответ</div>
+          <div class="fc-content" id="fc-a-text"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="fc-nav">
+      <button class="btn-icon" id="fc-prev" onclick="fcNav(-1)" title="Назад">‹</button>
+      <button class="btn btn-secondary" onclick="fcShuffle()" style="font-size:.8rem;">Перемешать</button>
+      <button class="btn btn-secondary" onclick="fcReset()" style="font-size:.8rem;">Сначала</button>
+      <button class="btn-icon" id="fc-next" onclick="fcNav(1)" title="Вперёд">›</button>
+    </div>
+  </div>
+</main>
+
+<script>
+// ──────────────────────────────────────────────────────────────
+// DATA
+// ──────────────────────────────────────────────────────────────
+const TESTS = [
+  {
+    name: "Тест 1",
+    questions: [
+      {
+        q: "Раздел криптологии, в котором изучаются методы раскрытия шифров без знания ключа, называется ...",
+        type: "text",
+        answer: "криптоанализ"
+      },
+      {
+        q: "Алгоритм, который применяется к криптограмме и восстанавливает исходный открытый текст, называется алгоритмом",
+        type: "single",
+        options: ["дешифрования", "шифрования", "расшифрования", "подстановки", "гаммирования"],
+        correct: [0]
+      },
+      {
+        q: "Раздел криптологии, в котором изучаются методы защиты информации с помощью шифров, называется ...",
+        type: "text",
+        answer: "криптография"
+      },
+      {
+        q: "Параметр, который определяет конкретное преобразование из семейства однотипных преобразований для защиты информации от постороннего доступа, называется ...",
+        type: "text",
+        answer: "ключ"
+      },
+      {
+        q: "Общее уравнение шифра имеет вид <span class=\"formula\">C = E(M, k)</span>, где символ <span class=\"formula\">M</span> обозначает:",
+        type: "single",
+        options: ["ключ шифра", "открытый текст", "криптограмма", "алгоритм дешифрования", "алгоритм шифрования"],
+        correct: [1]
+      },
+      {
+        q: "Общее уравнение шифра имеет вид <span class=\"formula\">C = E(M, k)</span>, где символ <span class=\"formula\">E</span> обозначает:",
+        type: "single",
+        options: ["открытый текст", "ключ шифра", "алгоритм шифрования", "алгоритм дешифрования", "криптограмма"],
+        correct: [2]
+      },
+      {
+        q: "Криптоалгоритм, в котором символы открытого текста меняются местами в соответствии с секретным ключом, является:",
+        type: "single",
+        options: ["алгоритмом перестановки", "алгоритмом гаммирования", "алгоритмом подстановки"],
+        correct: [0]
+      },
+      {
+        q: "Для системы симметричного шифрования выполняется:",
+        type: "multi",
+        options: [
+          "ключ можно передать по незащищённым каналам связи",
+          "один ключ служит для шифрования и дешифрования",
+          "ключ нужно передать по защищённым каналам связи",
+          "все данные нужно передавать по защищённым каналам связи"
+        ],
+        correct: [1, 2]
+      },
+      {
+        q: "Уравнение симметричного криптоалгоритма имеет вид <span class=\"formula\">C = M ⊕ G</span>, где символ <span class=\"formula\">⊕</span> обозначает:",
+        type: "single",
+        options: [
+          "двоичный номер буквы открытого текста",
+          "поразрядное сложение по модулю 2",
+          "двоичный номер буквы из гаммы шифра",
+          "двоичный номер буквы зашифрованного текста"
+        ],
+        correct: [1]
+      },
+      {
+        q: "Уравнение симметричного криптоалгоритма имеет вид <span class=\"formula\">C = M ⊕ G</span>, где символ <span class=\"formula\">C</span> обозначает:",
+        type: "single",
+        options: [
+          "двоичный номер буквы зашифрованного текста",
+          "двоичный номер буквы из гаммы шифра",
+          "поразрядное сложение по модулю 2",
+          "двоичный номер буквы открытого текста"
+        ],
+        correct: [0]
+      },
+      {
+        q: "Открытый текст, к которому был применён алгоритм шифрования, называется ...",
+        type: "text",
+        answer: "криптограмма"
+      },
+      {
+        q: "Семейство однотипных обратимых математических преобразований с некоторым параметром для защиты информации от постороннего доступа называется ...",
+        type: "text",
+        answer: "шифр"
+      },
+      {
+        q: "Общее уравнение шифра имеет вид <span class=\"formula\">C = E(M, k)</span>, где символ <span class=\"formula\">C</span> обозначает:",
+        type: "single",
+        options: ["ключ шифра", "алгоритм шифрования", "алгоритм дешифрования", "криптограмма", "открытый текст"],
+        correct: [3]
+      },
+      {
+        q: "Криптоалгоритм, в котором символы открытого текста складываются с символами некоторой секретной последовательности, является:",
+        type: "single",
+        options: ["алгоритмом перестановки", "алгоритмом подстановки", "алгоритмом гаммирования"],
+        correct: [2]
+      },
+      {
+        q: "Уравнение симметричного криптоалгоритма имеет вид <span class=\"formula\">C = M ⊕ G</span>, где символ <span class=\"formula\">G</span> обозначает:",
+        type: "single",
+        options: [
+          "двоичный номер буквы зашифрованного текста",
+          "поразрядное сложение по модулю 2",
+          "двоичный номер буквы из гаммы шифра",
+          "двоичный номер буквы открытого текста"
+        ],
+        correct: [2]
+      },
+      {
+        q: "Уравнение симметричного криптоалгоритма имеет вид <span class=\"formula\">C = M ⊕ G</span>, где символ <span class=\"formula\">M</span> обозначает:",
+        type: "single",
+        options: [
+          "двоичный номер буквы открытого текста",
+          "двоичный номер буквы из гаммы шифра",
+          "поразрядное сложение по модулю 2",
+          "двоичный номер буквы зашифрованного текста"
+        ],
+        correct: [0]
+      }
+    ]
+  },
+  {
+    name: "Тест 2",
+    questions: [
+      {
+        q: "Для системы шифрования с открытым ключом выполняется:",
+        type: "single",
+        options: [
+          "один ключ служит для шифрования и дешифрования",
+          "можно передавать все данные по незащищённым каналам связи",
+          "предварительно нужно обменяться секретными ключами",
+          "для шифрования и дешифрования используют разные ключи",
+          "нужно использовать только защищённые каналы связи"
+        ],
+        correct: [3]
+      },
+      {
+        q: "Алгоритм шифрования с открытым ключом имеет вид <span class=\"formula\">C = M<sup>e</sup> mod n</span>, где символ <span class=\"formula\">e</span> обозначает:",
+        type: "single",
+        options: ["открытая часть ключа", "буква открытого текста", "закрытая часть ключа", "буква криптограммы"],
+        correct: [0]
+      },
+      {
+        q: "Алгоритм шифрования с открытым ключом имеет вид <span class=\"formula\">C = M<sup>e</sup> mod n</span>, где символ <span class=\"formula\">C</span> обозначает:",
+        type: "single",
+        options: ["буква открытого текста", "буква криптограммы", "открытая часть ключа", "закрытая часть ключа"],
+        correct: [1]
+      },
+      {
+        q: "Алгоритм дешифрования с открытым ключом имеет вид <span class=\"formula\">M = C<sup>d</sup> mod n</span>, где символ <span class=\"formula\">n</span> обозначает:",
+        type: "single",
+        options: ["открытая часть ключа", "буква криптограммы", "закрытая часть ключа", "буква открытого текста"],
+        correct: [0]
+      },
+      {
+        q: "Алгоритм дешифрования с открытым ключом имеет вид <span class=\"formula\">M = C<sup>d</sup> mod n</span>, где символ <span class=\"formula\">M</span> обозначает:",
+        type: "single",
+        options: ["закрытая часть ключа", "открытая часть ключа", "буква открытого текста", "буква криптограммы"],
+        correct: [2]
+      },
+      {
+        q: "С помощью ЭЦП можно …",
+        type: "single",
+        options: [
+          "проверить целостность документа",
+          "расшифровать документ",
+          "установить авторство документа",
+          "зашифровать документ"
+        ],
+        correct: [2]
+      },
+      {
+        q: "Функция, которая сообщению любой длины сопоставляет короткий код, называется …",
+        type: "text",
+        answer: "хэш-функция"
+      },
+      {
+        q: "Для создания электронно-цифровой подписи используется:",
+        type: "single",
+        options: [
+          "открытый ключ получателя",
+          "открытый ключ отправителя",
+          "закрытый ключ отправителя",
+          "закрытый ключ получателя"
+        ],
+        correct: [2]
+      },
+      {
+        q: "Для проверки электронно-цифровой подписи используется:",
+        type: "single",
+        options: [
+          "открытый ключ отправителя",
+          "закрытый ключ получателя",
+          "закрытый ключ отправителя",
+          "открытый ключ получателя"
+        ],
+        correct: [0]
+      },
+      {
+        q: "Алгоритм шифрования с открытым ключом имеет вид <span class=\"formula\">C = M<sup>e</sup> mod n</span>, где символ <span class=\"formula\">M</span> обозначает:",
+        type: "single",
+        options: ["буква открытого текста", "открытая часть ключа", "закрытая часть ключа", "буква криптограммы"],
+        correct: [0]
+      },
+      {
+        q: "Алгоритм дешифрования с открытым ключом имеет вид <span class=\"formula\">M = C<sup>d</sup> mod n</span>, где символ <span class=\"formula\">d</span> обозначает:",
+        type: "single",
+        options: ["закрытая часть ключа", "открытая часть ключа", "буква криптограммы", "буква открытого текста"],
+        correct: [0]
+      },
+      {
+        q: "Для электронно-цифровой подписи должны выполняться требования:",
+        type: "multi",
+        options: [
+          "подпись неразрывно связывается с данным сообщением и не может быть перенесена на другой документ",
+          "подпись воспроизводится только одним лицом, а подлинность её может быть удостоверена многими",
+          "подпись воспроизводится многими лицами, а её подлинность может быть удостоверена только одним лицом",
+          "подпись не связывается с конкретным сообщением и может быть перенесена на другой документ",
+          "от поставленной подписи невозможно отказаться: лицо, подписавшее документ, не сможет потом утверждать, что не ставило подпись"
+        ],
+        correct: [0, 1, 4]
+      }
+    ]
+  }
+];
+
+// ──────────────────────────────────────────────────────────────
+// STATE
+// ──────────────────────────────────────────────────────────────
+let currentTest = 0;
+let currentMode = 'test';
+let checked = false;
+
+let fcIndex = 0;
+let fcOrder = [];
+let fcFlipped = false;
+
+// ──────────────────────────────────────────────────────────────
+// INIT
+// ──────────────────────────────────────────────────────────────
+function selectTest(idx) {
+  currentTest = idx;
+  document.querySelectorAll('#test-sel .seg-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  checked = false;
+  if (currentMode === 'test') renderTest();
+  else initFlashcards();
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('#mode-sel .seg-btn').forEach((b, i) => b.classList.toggle('active', i === (mode === 'test' ? 0 : 1)));
+  document.getElementById('test-view').style.display = mode === 'test' ? 'block' : 'none';
+  document.getElementById('flashcard-view').style.display = mode === 'cards' ? 'block' : 'none';
+  if (mode === 'test') renderTest();
+  else initFlashcards();
+}
+
+// ──────────────────────────────────────────────────────────────
+// TEST MODE
+// ──────────────────────────────────────────────────────────────
+function renderTest() {
+  checked = false;
+  const qs = TESTS[currentTest].questions;
+  const container = document.getElementById('questions-container');
+  container.innerHTML = '';
+
+  qs.forEach((q, qi) => {
+    const card = document.createElement('div');
+    card.className = 'question-card';
+    card.id = `qcard-${qi}`;
+
+    let optionsHtml = '';
+    if (q.type === 'single' || q.type === 'multi') {
+      const inputType = q.type === 'single' ? 'radio' : 'checkbox';
+      const multiNote = q.type === 'multi' ? `<div class="multi-note">Несколько правильных ответов</div>` : '';
+      optionsHtml = `<div class="options" id="opts-${qi}">${multiNote}` +
+        q.options.map((opt, oi) =>
+          `<label class="option-label" id="opt-${qi}-${oi}">
+            <input type="${inputType}" name="q${qi}" value="${oi}">
+            <span>${opt}</span>
+          </label>`
+        ).join('') +
+        `</div>`;
+    } else {
+      optionsHtml = `<input class="text-input" type="text" id="txt-${qi}" placeholder="Введите ответ...">
+                     <div class="answer-reveal" id="reveal-${qi}" style="display:none"></div>`;
+    }
+
+    card.innerHTML = `
+      <div class="q-header">
+        <span class="q-num">№ ${qi + 1}</span>
+        <span class="q-text">${q.q}</span>
+      </div>
+      ${optionsHtml}
+    `;
+    container.appendChild(card);
+  });
+
+  // clear score badge
+  document.querySelectorAll('.score-badge').forEach(el => el.remove());
+}
+
+function checkAnswers() {
+  if (checked) return;
+  checked = true;
+
+  const qs = TESTS[currentTest].questions;
+  let total = qs.length;
+  let correct = 0;
+
+  qs.forEach((q, qi) => {
+    const card = document.getElementById(`qcard-${qi}`);
+
+    if (q.type === 'single' || q.type === 'multi') {
+      const selected = Array.from(
+        document.querySelectorAll(`input[name="q${qi}"]:checked`)
+      ).map(el => parseInt(el.value));
+
+      const isCorrect = arraysEqual(selected.sort(), [...q.correct].sort());
+      if (isCorrect) { correct++; card.classList.add('correct-q'); }
+      else card.classList.add('wrong-q');
+
+      q.options.forEach((_, oi) => {
+        const lbl = document.getElementById(`opt-${qi}-${oi}`);
+        const wasSelected = selected.includes(oi);
+        const isRight = q.correct.includes(oi);
+        if (wasSelected && isRight) lbl.classList.add('opt-correct');
+        else if (wasSelected && !isRight) lbl.classList.add('opt-wrong');
+        else if (!wasSelected && isRight) lbl.classList.add('opt-missed');
+        lbl.querySelector('input').disabled = true;
+      });
+
+    } else {
+      const inp = document.getElementById(`txt-${qi}`);
+      const userVal = inp.value.trim().toLowerCase();
+      const correctVal = q.answer.toLowerCase();
+      const isCorrect = userVal === correctVal;
+      if (isCorrect) { correct++; card.classList.add('correct-q'); inp.classList.add('inp-correct'); }
+      else {
+        card.classList.add('wrong-q');
+        inp.classList.add('inp-wrong');
+        const reveal = document.getElementById(`reveal-${qi}`);
+        reveal.textContent = `✓ Правильный ответ: ${q.answer}`;
+        reveal.style.display = '';
+      }
+      inp.disabled = true;
+    }
+  });
+
+  const pct = Math.round(correct / total * 100);
+  const cls = pct >= 80 ? 'good' : pct >= 50 ? 'mid' : 'bad';
+  const badge = `<span class="score-badge ${cls}">Результат: ${correct} / ${total} (${pct}%)</span>`;
+  document.getElementById('top-actions').insertAdjacentHTML('afterbegin', badge);
+  document.getElementById('bottom-actions').insertAdjacentHTML('afterbegin', badge);
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function resetTest() {
+  renderTest();
+}
+
+function arraysEqual(a, b) {
+  if (a.length !== b.length) return false;
+  return a.every((v, i) => v === b[i]);
+}
+
+// ──────────────────────────────────────────────────────────────
+// FLASHCARD MODE
+// ──────────────────────────────────────────────────────────────
+function buildFcOrder() {
+  const qs = TESTS[currentTest].questions;
+  fcOrder = qs.map((_, i) => i);
+}
+
+function initFlashcards() {
+  buildFcOrder();
+  fcIndex = 0;
+  renderCard();
+}
+
+function getCardAnswer(q) {
+  if (q.type === 'text') return q.answer;
+  if (q.type === 'single') return q.correct.map(i => q.options[i]).join('; ');
+  if (q.type === 'multi')  return q.correct.map(i => '• ' + q.options[i]).join('\n');
+  return '';
+}
+
+function renderCard() {
+  const qs = TESTS[currentTest].questions;
+  const total = fcOrder.length;
+  const q = qs[fcOrder[fcIndex]];
+
+  // reset flip
+  const inner = document.getElementById('fc-inner');
+  inner.classList.remove('flipped');
+  fcFlipped = false;
+
+  document.getElementById('fc-q-text').innerHTML = q.q;
+  document.getElementById('fc-a-text').innerHTML = getCardAnswer(q).replace(/\n/g, '<br>');
+  document.getElementById('fc-counter').textContent = `${fcIndex + 1} / ${total}`;
+  document.getElementById('fc-progress').style.width = `${(fcIndex + 1) / total * 100}%`;
+
+  document.getElementById('fc-prev').disabled = fcIndex === 0;
+  document.getElementById('fc-next').disabled = fcIndex === total - 1;
+}
+
+function flipCard() {
+  fcFlipped = !fcFlipped;
+  document.getElementById('fc-inner').classList.toggle('flipped', fcFlipped);
+}
+
+function fcNav(dir) {
+  const newIdx = fcIndex + dir;
+  if (newIdx < 0 || newIdx >= fcOrder.length) return;
+  fcIndex = newIdx;
+  renderCard();
+}
+
+function fcShuffle() {
+  for (let i = fcOrder.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [fcOrder[i], fcOrder[j]] = [fcOrder[j], fcOrder[i]];
+  }
+  fcIndex = 0;
+  renderCard();
+}
+
+function fcReset() {
+  buildFcOrder();
+  fcIndex = 0;
+  renderCard();
+}
+
+// keyboard navigation for flashcards
+document.addEventListener('keydown', e => {
+  if (currentMode !== 'cards') return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') fcNav(1);
+  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') fcNav(-1);
+  else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flipCard(); }
+});
+
+// ── BOOT ──
+renderTest();
+</script>
+</body>
+</html>
